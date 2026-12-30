@@ -1,0 +1,29 @@
+#!/bin/sh /etc/rc.common
+# SPDX-License-Identifier: GPL-3.0-only
+#
+# KiloBaud Internet
+# Copyright (C) 2026 chessd00d and contributors
+# https://github.com/chessd00d/KiloBaud-Internet
+#
+# Developed by chessd00d and the KiloBaud Internet contributors.
+# See NOTICE.md for attribution requirements under GPLv3 section 7(b).
+# No trade mark rights are granted in the project name or logo.
+# KiloBaud. Each instance stays in the foreground under procd.
+START=96
+STOP=10
+USE_PROCD=1
+
+start_service() {
+    local role
+    for role in server modem; do
+        procd_open_instance "$role"
+        procd_set_param command /etc/tcpser/run "$role"
+        procd_set_param respawn 3600 5 5
+        procd_set_param stderr 1
+        procd_close_instance
+    done
+}
+
+service_triggers() {
+    procd_add_reload_trigger tcpser
+}

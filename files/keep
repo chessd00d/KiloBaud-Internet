@@ -1,0 +1,5 @@
+/etc/config/tcpser
+/etc/tcpser/
+/etc/init.d/tcpser
+/etc/ppp/peers/kilobaud
+/lib/upgrade/keep.d/kilobaud

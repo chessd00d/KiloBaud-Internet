@@ -1,0 +1,43 @@
+
+# KiloBaud. Match only the transient device created by this PPP peer.
+config zone 'dialup'
+    option name 'dialup'
+    list device 'kb-dial0'
+    option input 'REJECT'
+    option output 'ACCEPT'
+    option forward 'REJECT'
+
+# Diagnose the point-to-point link without exposing SSH, LuCI or DNS.
+config rule 'kb_dial_ping'
+    option name 'KiloBaud allows caller to ping PPP peer'
+    option family 'ipv4'
+    option src 'dialup'
+    option src_ip '@CALLER@/32'
+    option dest_ip '10.66.7.1/32'
+    option proto 'icmp'
+    list icmp_type 'echo-request'
+    option target 'ACCEPT'
+
+# The upstream zone is the physical LAN. Permit any routed IPv4 source.
+# This does not create an inbound port mapping on the upstream gateway.
+config rule 'kb_dial_in'
+    option name 'KiloBaud allows all upstream IPv4 sources to reach caller'
+    option family 'ipv4'
+    option src '@ZONE@'
+    option src_ip '0.0.0.0/0'
+    option dest 'dialup'
+    option dest_ip '@CALLER@/32'
+    option proto 'all'
+    option target 'ACCEPT'
+
+# The caller can reach all IPv4 destinations through the upstream zone.
+# Restrict the source to the assigned address. Keep the failsafe zone separate.
+config rule 'kb_dial_out'
+    option name 'KiloBaud allows caller to reach all upstream IPv4 destinations'
+    option family 'ipv4'
+    option src 'dialup'
+    option src_ip '@CALLER@/32'
+    option dest '@ZONE@'
+    option dest_ip '0.0.0.0/0'
+    option proto 'all'
+    option target 'ACCEPT'

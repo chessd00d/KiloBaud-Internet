@@ -1,0 +1,7 @@
+b476efa1e448959a2a833a1b067c39a83c1fa7c37868f009d7422945fdc2a545	inputs/one-base.adb	https://downloads.openwrt.org/releases/25.12.7/packages/aarch64_cortex-a53/base/packages.adb
+61f1cc9a7a0f62dd360f3d1521357119bd0a27bc4c80bcb29c19fa1b2d94818c	inputs/one-packages.adb	https://downloads.openwrt.org/releases/25.12.7/packages/aarch64_cortex-a53/packages/packages.adb
+2ca5ca7b9985a20ed19a7e7d060a91debfc1e3bbb60ec20c06b65e7610c01828	inputs/one-routing.adb	https://downloads.openwrt.org/releases/25.12.7/packages/aarch64_cortex-a53/routing/packages.adb
+223bc9aa192f662e4d6494f68c27a71a5ca2c35879a4f80f2c1bd358641153a0	inputs/one-luci.adb	https://downloads.openwrt.org/releases/25.12.7/packages/aarch64_cortex-a53/luci/packages.adb
+35415b20e5dc8e6ce3fd3dada6401e6f41b782828b18e873c0fe51505723fe5d	inputs/one-target.adb	https://downloads.openwrt.org/releases/25.12.7/targets/mediatek/filogic/packages/packages.adb
+405528b6b1d63ba547aaf7b4fa264e790f2251062bf9bad0b71cb75e2444912a	inputs/one-kmods.adb	https://downloads.openwrt.org/releases/25.12.7/targets/mediatek/filogic/kmods/6.12.122-1-d8fec27422a1f85c9ef6749beff86102/packages.adb
+976dec87cf4324356f4351a4cff37b1f7dde6055e4506c4234ee7cab0df8d1cd	inputs/profiles.json	https://downloads.openwrt.org/releases/25.12.7/targets/mediatek/filogic/profiles.json

@@ -1,0 +1,5 @@
+config modem 'line1'
+    option device '/dev/ttyUSB0'
+    option speed '57600'
+    option banner '1'
+    option busy '1'

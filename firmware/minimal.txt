@@ -1,0 +1,1 @@
+socat kmod-usb-serial-keyspan ip-full

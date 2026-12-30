@@ -1,0 +1,26 @@
+/build/
+/dist/
+__pycache__/
+*.pyc
+*.apk
+*.tar.gz
+*.zip
+
+# Keep local provisioning, private router state and captures out of source.
+.env
+.env.*
+*.pem
+*.key
+*.pfx
+*.p12
+id_rsa
+id_ed25519
+*.pcap
+*.pcapng
+*.dmp
+*.tgz
+*.disk
+*.cpio
+*.ovpn
+/backups/
+/private/

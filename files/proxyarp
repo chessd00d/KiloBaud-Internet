@@ -1,0 +1,144 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-only
+#
+# KiloBaud Internet
+# Copyright (C) 2026 chessd00d and contributors
+# https://github.com/chessd00d/KiloBaud-Internet
+#
+# Developed by chessd00d and the KiloBaud Internet contributors.
+# See NOTICE.md for attribution requirements under GPLv3 section 7(b).
+# No trade mark rights are granted in the project name or logo.
+# Called by install.sh in the kit directory. Only pppd owns the proxy neighbour.
+set -eu
+umask 077
+die() { echo "Proxy ARP: $*" >&2; exit 1; }
+action=${1:-}
+base=/etc/tcpser
+save=$base/proxy
+fw=/etc/config/firewall
+pap=$base/dialup.pap
+peer=/etc/ppp/peers/kilobaud
+[ -f "$base/recovery/driver" ] || die 'install first'
+[ -z "$(uci changes)" ] || die 'pending UCI changes'
+[ ! -e /sys/class/net/kb-dial0 ] || die 'disconnect first'
+case "$action" in
+  remove) [ "$#" = 1 ] && [ -f "$save/active.sha256" ] || die 'no active profile'
+    sha256sum -c "$save/active.sha256" >/dev/null || die 'files changed since apply, review manually'
+    sha256sum -c "$save/original.sha256" >/dev/null || die 'damaged rollback files' ;;
+  plan|apply)
+    [ "$#" = 3 ] || [ "$#" = 4 ] || die 'plan|apply NETWORK RESERVED_IPV4 [DNS_IPV4]'
+    [ ! -e "$save" ] && [ ! -L "$save" ] || die 'profile already present'
+    net=$2
+    caller=$3
+    case "$net" in ''|*[!a-zA-Z0-9_]*) die 'invalid network name' ;; esac
+    status=$(ubus call "network.interface.$net" status) || die 'unknown network'
+    field() { jsonfilter -s "$status" -e "$1"; }
+    [ "$(field '@.up')" = true ] || die 'network down'
+    dev=$(field '@.l3_device')
+    router=$(field '@["ipv4-address"][0].address')
+    bits=$(field '@["ipv4-address"][0].mask')
+    zone=$(fw4 -q network "$net") || die 'no firewall zone for network'
+    case "$zone" in ''|dialup|*[!a-zA-Z0-9_]*) die 'unsupported firewall zone' ;; esac
+    dns=${4:-$(field '@["dns-server"][*]' | awk '/^[0-9.]+$/ {print;exit}')}
+    [ -n "$dns" ] || die 'supply upstream IPv4 DNS'
+    echo "Selected $net on $dev, zone $zone, $router/$bits, caller $caller, DNS $dns"
+    case "$dns$caller" in *[!0-9.]*) die 'expected IPv4 literals' ;; esac
+    awk -v c="$caller" -v d="$dns" -v r="$router" -v n="$bits" '
+      function ip(s, a,i,v) {
+        if(split(s,a,".")!=4) exit 1
+        for(i=1;i<=4;i++) {
+          if(a[i]!~/^[0-9]+$/ || a[i]~/^0[0-9]/ || a[i]>255) exit 1
+          v=v*256+a[i]
+        }
+        if(a[1]==0 || a[1]==127 || a[1]>=224) exit 1
+        return v
+      }
+      BEGIN {
+        if(n<1 || n>30) exit 1
+        size=2^(32-n); host=ip(r); subnet=int(host/size)*size
+        a=ip(c); b=ip(d)
+        if(a<=subnet || a>=subnet+size-1 || a==host || b==host || b==a ||
+           b==subnet || b==subnet+size-1 || c=="10.66.7.1" || d=="10.66.7.1") exit 1
+      }' || die 'invalid caller, prefix or DNS (use an external resolver)'
+    [ "$(cat /proc/sys/net/ipv4/ip_forward)" = 1 ] || die 'existing IPv4 forwarding required'
+    if ! apk info -e ip-full >/dev/null 2>&1 && ! apk info -e ip-tiny >/dev/null 2>&1; then
+        die 'install ip-full for Proxy ARP'
+    fi
+    ip -4 route show default | awk -v ip="$caller" -v dev="$dev" '
+      {for(i=1;i<NF;i++){if($i=="via" && $(i+1)==ip) exit 1; if($i=="dev" && $(i+1)==dev)found=1}}
+      END {if(!found)exit 1}' || die 'select the existing upstream default route and avoid its gateway'
+    direct() { ip -4 route get "$1" | awk -v dev="$dev" 'NR==1 && $2=="dev" && $3==dev {found=1} END{exit !found}'; }
+    direct "$caller" || die 'caller must be on-link and unused'
+    ip -4 route get "$dns" | grep -Fq " dev $dev " || die 'DNS must be reachable upstream'
+    neighbours=$(ip -4 neigh show dev "$dev") || die 'cannot inspect neighbours'
+    if printf '%s\n' "$neighbours" | awk -v ip="$caller" '$1==ip && /lladdr/ {found=1} END{exit !found}'; then die 'existing neighbour'; fi
+    if grep -Eq 'kb_dial|dialup|kb-dial0' "$fw"; then die 'firewall naming conflict'; fi
+    # A non-NAT zone can legitimately have no srcnat chain. Require a readable table.
+    rules=$(nft list table inet fw4) || die 'cannot inspect active fw4 rules'
+    printf '%s\n' "$rules" | grep -Fq "chain forward_$zone {" || die 'upstream zone missing from active fw4'
+    if printf '%s\n' "$rules" | grep -Fq "chain srcnat_$zone {"; then
+        nat=$(nft list chain inet fw4 "srcnat_$zone") || die 'cannot inspect upstream NAT'
+        if printf '%s\n' "$nat" | grep -q masquerade; then die 'select a trusted non-masquerading upstream zone'; fi
+    fi
+    cmp files/peer "$peer" >/dev/null || die 'customised PPP peer'
+    [ "$(cat "$pap")" = '* kilobaud-sim "" 10.66.7.10' ] || die 'customised PAP'
+    ;;
+  *) die 'plan|apply NETWORK RESERVED_IPV4 [DNS_IPV4] or remove' ;;
+esac
+work=$(mktemp -d)
+dirty=0
+cleanup() {
+    if [ "$dirty" = 1 ]; then
+        cp -p "$work/before-fw" "$fw"
+        cp -p "$work/before-pap" "$pap"
+        cp -p "$work/before-peer" "$peer"
+        fw4 reload || echo 'WARNING: check firewall' >&2
+        if [ "$action" = apply ]; then rm -rf "$save"; fi
+    fi
+    rm -rf "$work"
+}
+trap cleanup EXIT
+trap 'exit 1' HUP INT TERM
+if [ "$action" = remove ]; then
+    cp -p "$save/firewall" "$work/firewall"
+    cp -p "$save/peer" "$work/peer"
+    cp -p "$save/pap" "$work/pap"
+else
+    sed "s/10[.]66[.]7[.]10$/$caller/" files/peer >"$work/peer"
+    printf 'proxyarp\nms-dns %s\n' "$dns" >>"$work/peer"
+    printf '* kilobaud-sim "" %s\n' "$caller" >"$work/pap"
+    sed -e "s/@ZONE@/$zone/g" -e "s/@CALLER@/$caller/g" files/firewall >"$work/block"
+    cat "$fw" "$work/block" >"$work/firewall"
+    if [ "$action" = plan ]; then
+        cat "$work/peer" "$work/block"
+        echo "Reserve $caller outside DHCP and all other assignments. Apply only on a trusted lab network."
+        exit 0
+    fi
+    [ "${KILOBAUD_RESERVED:-}" = "$caller" ] || die 'confirm address reservation with KILOBAUD_RESERVED'
+fi
+if /etc/init.d/tcpser running >/dev/null 2>&1 || pidof tcpser >/dev/null; then die 'stop the idle service first'; fi
+cp -p "$fw" "$work/before-fw"
+cp -p "$pap" "$work/before-pap"
+cp -p "$peer" "$work/before-peer"
+if [ "$action" = apply ]; then
+    mkdir "$save"
+    cp -p "$fw" "$save/firewall"
+    cp -p "$peer" "$save/peer"
+    cp -p "$pap" "$save/pap"
+    sha256sum "$save/firewall" "$save/peer" "$save/pap" >"$save/original.sha256"
+fi
+dirty=1
+cp "$work/peer" "$peer"
+cp "$work/pap" "$pap"
+cp "$work/firewall" "$fw"
+fw4 check
+fw4 reload
+if [ "$action" = apply ]; then
+    nft list chain inet fw4 "forward_$zone" | grep -Fq 'all upstream IPv4 sources'
+    nft list chain inet fw4 forward_dialup | grep -Fq 'all upstream IPv4 destinations'
+    nft list chain inet fw4 input_dialup | grep -Fq 'ping PPP peer'
+    sha256sum "$fw" "$peer" "$pap" >"$save/active.sha256"
+fi
+dirty=0
+if [ "$action" = remove ]; then rm -rf "$save"; fi
+echo "Proxy ARP $action complete. Service state unchanged."

@@ -1,0 +1,10 @@
+config defaults
+ option input 'REJECT'
+ option output 'ACCEPT'
+ option forward 'REJECT'
+config zone
+ option name 'trusted'
+ list network 'backhaul'
+ option input 'REJECT'
+ option output 'ACCEPT'
+ option forward 'REJECT'
