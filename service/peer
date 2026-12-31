@@ -2,11 +2,11 @@
 local 57600 nodetach silent logfd 2
 name kilobaud-sim
 auth require-pap
-pap-secrets /etc/tcpser/dialup.pap
+pap-secrets /etc/kilobaud-internet/dialup.pap
 10.66.7.1:10.66.7.10
 unit 710
 ifname kb-dial0
 nodefaultroute noipv6
 lcp-restart 10
 ipcp-restart 10
-welcome /etc/tcpser/banner
+welcome /usr/libexec/kilobaud-internet/banner

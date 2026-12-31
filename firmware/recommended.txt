@@ -1,1 +1,0 @@
-socat kmod-usb-serial-keyspan ip-full luci-ssl luci-mod-dashboard luci-app-statistics tc-full luci-app-sqm nano-full openssh-sftp-server usbutils picocom coreutils-stat coreutils-stty coreutils-timeout ss tcpdump ethtool-full curl bind-dig iputils-tracepath mtr-json iperf3-ssl conntrack strace lsof htop lsblk jq-full diffutils unzip file

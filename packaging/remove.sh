@@ -8,6 +8,9 @@
 # Developed by chessd00d and the KiloBaud Internet contributors.
 # See NOTICE.md for attribution requirements under GPLv3 section 7(b).
 # No trade mark rights are granted in the project name or logo.
-grep -qw kb_offline=1 /proc/cmdline && test -f /kb-guard || exit 77
-( sleep 2; /exercise; echo "LAB EXIT $?"; poweroff -f ) </dev/null >/dev/console 2>&1 &
+# Only unlink the service. Operator-owned credentials and network state stay put.
+if [ -z "${IPKG_INSTROOT:-}" ] && [ -x /etc/init.d/kilobaud-internet ]; then
+    if /etc/init.d/kilobaud-internet running >/dev/null 2>&1; then /etc/init.d/kilobaud-internet stop; fi
+    /etc/init.d/kilobaud-internet disable
+fi
 exit 0

@@ -1,1 +1,0 @@
-luci-app-rp-pppoe-server ppp-mod-radius freeradius3-mod-chap freeradius3-mod-files freeradius3-mod-detail frr-ospfd frr-ospf6d luci-proto-wireguard luci-proto-vxlan ustp kmod-netem screen bash btop sudo shadow-useradd shadow-groupadd shadow-usermod wget-ssl

@@ -8,17 +8,19 @@
 # Developed by chessd00d and the KiloBaud Internet contributors.
 # See NOTICE.md for attribution requirements under GPLv3 section 7(b).
 # No trade mark rights are granted in the project name or logo.
-# Called by install.sh in the kit directory. Only pppd owns the proxy neighbour.
+# Only pppd owns the proxy neighbour.
 set -eu
 umask 077
 die() { echo "Proxy ARP: $*" >&2; exit 1; }
 action=${1:-}
-base=/etc/tcpser
+base=/etc/kilobaud-internet
 save=$base/proxy
 fw=/etc/config/firewall
 pap=$base/dialup.pap
 peer=/etc/ppp/peers/kilobaud
-[ -f "$base/recovery/driver" ] || die 'install first'
+cd /usr/share/kilobaud-internet || die "missing templates"
+[ ! -e /etc/tcpser/recovery ] || die "legacy installation"
+apk info -e kilobaud-internet >/dev/null || die "install first"
 [ -z "$(uci changes)" ] || die 'pending UCI changes'
 [ ! -e /sys/class/net/kb-dial0 ] || die 'disconnect first'
 case "$action" in
@@ -116,7 +118,7 @@ else
     fi
     [ "${KILOBAUD_RESERVED:-}" = "$caller" ] || die 'confirm address reservation with KILOBAUD_RESERVED'
 fi
-if /etc/init.d/tcpser running >/dev/null 2>&1 || pidof tcpser >/dev/null; then die 'stop the idle service first'; fi
+if /etc/init.d/kilobaud-internet running >/dev/null 2>&1 || pidof kilobaud-modem >/dev/null || pidof tcpser >/dev/null; then die 'stop the idle service first'; fi
 cp -p "$fw" "$work/before-fw"
 cp -p "$pap" "$work/before-pap"
 cp -p "$peer" "$work/before-peer"
